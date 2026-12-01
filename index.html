@@ -1,0 +1,219 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ナラシド♪フォトフレーム</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  padding: 20px 14px;
+  background: #fff5fb;
+  color: #513b59;
+  font-family: sans-serif;
+  text-align: center;
+}
+h1 { font-size: 23px; margin: 8px 0; }
+p { font-size: 14px; }
+#camera-area {
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  aspect-ratio: 3 / 4;
+  margin: 16px auto;
+  overflow: hidden;
+  border: 5px solid #e8a6d2;
+  border-radius: 22px;
+  background: #eee;
+}
+video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.frame {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border: 12px solid rgba(255,255,255,.75);
+  outline: 4px solid #d98ac5;
+  outline-offset: -17px;
+}
+.frame::before {
+  content: "ナラシド♪といっしょ";
+  position: absolute;
+  top: 18px;
+  left: 0;
+  right: 0;
+  margin: auto;
+  width: 85%;
+  padding: 10px 4px;
+  border-radius: 24px;
+  background: rgba(255,255,255,.88);
+  color: #a64b91;
+  font-size: 19px;
+  font-weight: bold;
+}
+.frame::after {
+  content: "♪ NARASHINO ♪";
+  position: absolute;
+  bottom: 18px;
+  left: 0;
+  right: 0;
+  margin: auto;
+  width: 85%;
+  padding: 10px 4px;
+  border-radius: 24px;
+  background: rgba(255,255,255,.88);
+  color: #a64b91;
+  font-size: 16px;
+  font-weight: bold;
+}
+button {
+  border: 0;
+  border-radius: 28px;
+  padding: 13px 22px;
+  margin: 5px;
+  background: #d879b9;
+  color: white;
+  font-size: 15px;
+  font-weight: bold;
+}
+button:disabled { opacity: .45; }
+#status { min-height: 24px; }
+</style>
+</head>
+<body>
+
+<h1>ナラシド♪フォトフレーム</h1>
+<p>カメラを起動して、写真を撮ってみよう！</p>
+
+<div id="camera-area">
+  <video id="video" autoplay playsinline muted></video>
+  <div class="frame"></div>
+</div>
+
+<p id="status">カメラを起動してください。</p>
+
+<button id="start">カメラを起動</button>
+<button id="switch" disabled>カメラ切替</button>
+<button id="capture" disabled>写真を撮る</button>
+<button id="save" disabled>写真を保存</button>
+
+<canvas id="canvas" width="900" height="1200"
+ style="display:none;"></canvas>
+
+<script>
+const video = document.getElementById("video");
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+const statusText = document.getElementById("status");
+const startButton = document.getElementById("start");
+const switchButton = document.getElementById("switch");
+const captureButton = document.getElementById("capture");
+const saveButton = document.getElementById("save");
+
+let stream = null;
+let facingMode = "environment";
+let photoReady = false;
+
+async function startCamera() {
+  try {
+    if (stream) {
+      stream.getTracks().forEach(track => track.stop());
+    }
+
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: {
+        facingMode: { ideal: facingMode }
+      },
+      audio: false
+    });
+
+    video.srcObject = stream;
+    await video.play();
+
+    statusText.textContent = "カメラが起動しました！";
+    switchButton.disabled = false;
+    captureButton.disabled = false;
+    photoReady = false;
+    saveButton.disabled = true;
+  } catch (error) {
+    statusText.textContent =
+      "カメラを起動できません。カメラの使用を許可してください。";
+  }
+}
+
+startButton.addEventListener("click", startCamera);
+
+switchButton.addEventListener("click", async () => {
+  facingMode =
+    facingMode === "environment" ? "user" : "environment";
+  await startCamera();
+});
+
+captureButton.addEventListener("click", () => {
+  if (!video.videoWidth) return;
+
+  const targetRatio = canvas.width / canvas.height;
+  const videoRatio = video.videoWidth / video.videoHeight;
+
+  let sx = 0, sy = 0, sw = video.videoWidth, sh = video.videoHeight;
+
+  if (videoRatio > targetRatio) {
+    sw = video.videoHeight * targetRatio;
+    sx = (video.videoWidth - sw) / 2;
+  } else {
+    sh = video.videoWidth / targetRatio;
+    sy = (video.videoHeight - sh) / 2;
+  }
+
+  ctx.drawImage(video, sx, sy, sw, sh,
+    0, 0, canvas.width, canvas.height);
+
+  // フレームを描画
+  ctx.strokeStyle = "#e8a6d2";
+  ctx.lineWidth = 24;
+  ctx.strokeRect(18, 18, canvas.width - 36, canvas.height - 36);
+
+  ctx.fillStyle = "rgba(255,255,255,0.9)";
+  ctx.fillRect(70, 55, 760, 95);
+  ctx.fillStyle = "#a64b91";
+  ctx.font = "bold 48px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("ナラシド♪といっしょ", 450, 118);
+
+  ctx.fillStyle = "rgba(255,255,255,0.9)";
+  ctx.fillRect(70, 1040, 760, 95);
+  ctx.fillStyle = "#a64b91";
+  ctx.font = "bold 42px sans-serif";
+  ctx.fillText("♪ NARASHINO ♪", 450, 1100);
+
+  photoReady = true;
+  saveButton.disabled = false;
+  statusText.textContent = "撮影できました！保存ボタンを押してください。";
+});
+
+saveButton.addEventListener("click", () => {
+  if (!photoReady) return;
+
+  canvas.toBlob(blob => {
+    if (!blob) {
+      statusText.textContent = "画像を保存できませんでした。";
+      return;
+    }
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "narashino-photo.png";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    statusText.textContent = "写真を保存しました！";
+  }, "image/png");
+});
+</script>
+</body>
+</html>
